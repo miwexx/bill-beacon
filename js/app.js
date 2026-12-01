@@ -9819,7 +9819,40 @@ function renderPaymentPlans() {
     </div>
   `;
 }
-function bbClosePlanAppPicker() {
+
+
+
+function bbSetUpcomingLimit(limit) {
+  if (currentRoute !== "payment-plans") return;
+
+  const position = {
+    window: window.scrollY || 0,
+    main:
+      document.querySelector("#app .main-content")
+        ?.scrollTop || 0
+  };
+
+  routeParams = {
+    ...routeParams,
+    bbUpcomingLimit: Math.min(
+      500,
+      Math.max(3, Number(limit) || 3)
+    )
+  };
+
+  render();
+
+  requestAnimationFrame(() => {
+    if (currentRoute !== "payment-plans") return;
+
+    window.scrollTo(0, position.window);
+
+    const main = document.querySelector("#app .main-content");
+
+    if (main) main.scrollTop = position.main;
+  });
+}
+function closePlanAppPicker() {
   const container = document.getElementById("bbPlanAppPicker");
 
   if (!container) return;
@@ -9834,61 +9867,59 @@ function bbClosePlanAppPicker() {
 function bbOpenPlanAppPicker() {
   if (currentRoute !== "payment-plans") return;
 
-  bbClosePlanAppPicker();
+  closePlanAppPicker();
 
   const options = window.bbPlanAppOptions || [];
   const selected = routeParams.bbPlanApp || "";
-
-  const optionStyle = isSelected => `
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    width:100%;
-    min-height:52px;
-    padding:12px 16px;
-    border:1px solid ${isSelected ? "var(--accent)" : "var(--border)"};
-    border-radius:14px;
-    background:${isSelected ? "var(--accent-dim)" : "var(--surface-2)"};
-    color:${isSelected ? "var(--accent)" : "var(--text)"};
-    font:inherit;
-    font-weight:700;
-    text-align:left;
-    cursor:pointer;
-  `;
 
   const totalCount = options.reduce(
     (sum, option) => sum + option.count,
     0
   );
 
+  const detail = text => `
+    <span
+      style="
+        color:var(--text-muted);
+        font-size:var(--text-xs);
+        font-weight:500;
+      "
+    >
+      · ${text}
+    </span>
+  `;
+
+  const row = (index, name, text, isSelected) => `
+    <button
+      type="button"
+      class="bill-sheet-action"
+      aria-pressed="${isSelected}"
+      onclick="bbSetPlanApp(${index})"
+      style="min-height:48px;padding-top:8px;padding-bottom:8px;"
+    >
+      <span style="color:var(--accent);">
+        ${isSelected ? svgIcon("checkCircle", 20) : ""}
+      </span>
+      <span>${escapeHtml(name)} ${detail(text)}</span>
+      <span></span>
+    </button>
+  `;
+
   const rows = [
-    `
-      <button
-        type="button"
-        style="${optionStyle(!selected)}"
-        aria-pressed="${!selected}"
-        onclick="bbSetPlanApp(-1)"
-      >
-        <span>All Apps</span>
-        <span>${totalCount} ${totalCount === 1 ? "plan" : "plans"}</span>
-      </button>
-    `,
-    ...options.map(
-      (option, index) => `
-        <button
-          type="button"
-          style="${optionStyle(option.provider === selected)}"
-          aria-pressed="${option.provider === selected}"
-          onclick="bbSetPlanApp(${index})"
-        >
-          <span>Only ${escapeHtml(option.provider)}</span>
-          <span>
-            ${option.count} ${option.count === 1 ? "plan" : "plans"}
-            · ${formatCurrency(option.remaining)}
-          </span>
-        </button>
-      `
+    row(
+      -1,
+      "All Apps",
+      `${totalCount} ${totalCount === 1 ? "plan" : "plans"}`,
+      !selected
+    ),
+    ...options.map((option, index) =>
+      row(
+        index,
+        option.provider,
+        `${option.count} ${option.count === 1 ? "plan" : "plans"} · ` +
+          formatCurrency(option.remaining),
+        option.provider === selected
+      )
     )
   ];
 
@@ -9898,38 +9929,40 @@ function bbOpenPlanAppPicker() {
   container.innerHTML = `
     <div
       class="sheet-overlay show"
-      onclick="bbClosePlanAppPicker()"
+      onclick="closePlanAppPicker()"
     ></div>
 
     <div
       class="sheet show"
       role="dialog"
       aria-modal="true"
-      aria-label="Show installment plans by app"
-      style="max-width:520px;margin:0 auto;"
+      aria-label="Sort installment plans by app"
+      style="max-width:400px;margin:0 auto;"
     >
       <div class="sheet-handle"></div>
 
-      <div class="sheet-nav">
+      <div class="sheet-nav" style="padding-bottom:8px;">
         <div style="width:54px"></div>
         <div class="sheet-title">Sort by App</div>
         <button
           type="button"
           class="nav-button"
-          onclick="bbClosePlanAppPicker()"
+          onclick="closePlanAppPicker()"
         >
           Close
         </button>
       </div>
 
-      <div class="sheet-body" style="display:grid;gap:10px;">
-        ${rows.join("")}
+      <div class="sheet-body" style="padding-top:8px;">
+        <div class="bill-sheet-actions">
+          ${rows.join("")}
+        </div>
       </div>
     </div>
   `;
 
   container._bbEscape = event => {
-    if (event.key === "Escape") bbClosePlanAppPicker();
+    if (event.key === "Escape") closePlanAppPicker();
   };
 
   document.addEventListener("keydown", container._bbEscape);
@@ -9955,38 +9988,7 @@ function bbSetPlanApp(index) {
     bbPlanApp: provider
   };
 
-  bbClosePlanAppPicker();
-  render();
-
-  requestAnimationFrame(() => {
-    if (currentRoute !== "payment-plans") return;
-
-    window.scrollTo(0, position.window);
-
-    const main = document.querySelector("#app .main-content");
-
-    if (main) main.scrollTop = position.main;
-  });
-}
-
-function bbSetUpcomingLimit(limit) {
-  if (currentRoute !== "payment-plans") return;
-
-  const position = {
-    window: window.scrollY || 0,
-    main:
-      document.querySelector("#app .main-content")
-        ?.scrollTop || 0
-  };
-
-  routeParams = {
-    ...routeParams,
-    bbUpcomingLimit: Math.min(
-      500,
-      Math.max(3, Number(limit) || 3)
-    )
-  };
-
+  closePlanAppPicker();
   render();
 
   requestAnimationFrame(() => {
