@@ -9030,6 +9030,15 @@ function renderPaymentPlans() {
     )
   );
 
+  const secondWeekEnd = getLocalDateKey(
+    new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() + 13,
+      12
+    )
+  );
+
   const groups = new Map();
 
   for (const bill of Store.getBills()) {
@@ -9141,52 +9150,64 @@ function renderPaymentPlans() {
     active.map(plan => plan.remaining)
   );
 
-  const pendingTotal = dashboardMoneyTotal(
-    processing.map(entry => entry.bill.amount)
+  const secondWeek = upcoming.filter(
+    entry => entry.day > weekEnd && entry.day <= secondWeekEnd
+  );
+
+  const secondWeekTotal = dashboardMoneyTotal(
+    secondWeek.map(entry => entry.bill.amount)
   );
 
   const weekTotal = dashboardMoneyTotal(
     dueThisWeek.map(entry => entry.bill.amount)
   );
-  const afterWeekTotal = dashboardMoneyTotal(
-    upcoming
-      .filter(entry => entry.day > weekEnd)
-      .map(entry => entry.bill.amount)
-  );
+
   const expanded =
     routeParams.bbInstallmentsExpanded === true;
 
-  const planSort = ["due", "app", "balance"].includes(
-    routeParams.bbPlanSort
+  const appMap = new Map();
+
+  active.forEach(plan => {
+    const item = appMap.get(plan.provider) || {
+      provider: plan.provider,
+      count: 0,
+      remaining: []
+    };
+
+    item.count += 1;
+    item.remaining.push(plan.remaining);
+    appMap.set(plan.provider, item);
+  });
+
+  const appOptions = [...appMap.values()]
+    .map(item => ({
+      provider: item.provider,
+      count: item.count,
+      remaining: dashboardMoneyTotal(item.remaining)
+    }))
+    .sort((a, b) =>
+      String(a.provider).localeCompare(
+        String(b.provider),
+        undefined,
+        {sensitivity: "base"}
+      )
+    );
+
+  window.bbPlanAppOptions = appOptions;
+
+  const selectedApp = appOptions.some(
+    option => option.provider === routeParams.bbPlanApp
   )
-    ? routeParams.bbPlanSort
-    : "due";
+    ? routeParams.bbPlanApp
+    : "";
 
-  const sortedActive = [...active];
+  const visibleActive = selectedApp
+    ? active.filter(plan => plan.provider === selectedApp)
+    : active;
 
-  if (planSort === "app") {
-    sortedActive.sort(
-      (a, b) =>
-        String(a.provider).localeCompare(
-          String(b.provider),
-          undefined,
-          {sensitivity: "base"}
-        ) ||
-        Number(a.processingOnly) - Number(b.processingOnly) ||
-        time(a.next) - time(b.next)
-    );
-  } else if (planSort === "balance") {
-    sortedActive.sort(
-      (a, b) =>
-        Number(b.remaining) - Number(a.remaining) ||
-        time(a.next) - time(b.next)
-    );
-  }
-
-  const shown =
-    planSort === "app" || expanded
-      ? sortedActive
-      : sortedActive.slice(0, 6);
+  const shown = expanded
+    ? visibleActive
+    : visibleActive.slice(0, 6);
 
   const upcomingLimit = Math.max(
     3,
@@ -9343,40 +9364,6 @@ function renderPaymentPlans() {
     `;
   };
 
-    const planListHtml =
-    planSort === "app"
-      ? [
-          ...sortedActive.reduce((map, plan) => {
-            if (!map.has(plan.provider)) map.set(plan.provider, []);
-            map.get(plan.provider).push(plan);
-            return map;
-          }, new Map())
-        ]
-          .map(
-            ([provider, plans]) => `
-              <div
-                class="bb-inst-heading"
-                style="margin:14px 2px 2px;"
-              >
-                <h2 style="font-size:var(--text-sm);">
-                  ${escapeHtml(provider)} · ${plans.length}
-                </h2>
-
-                <span class="bb-inst-small">
-                  ${formatCurrency(
-                    dashboardMoneyTotal(
-                      plans.map(plan => plan.remaining)
-                    )
-                  )} remaining
-                </span>
-              </div>
-
-              ${plans.map(planCard).join("")}
-            `
-          )
-          .join("")
-      : shown.map(planCard).join("");
-
   return `
     ${renderBillsAndPlansHeader("plans")}
 
@@ -9439,6 +9426,10 @@ function renderPaymentPlans() {
         font-weight:800;
         overflow-wrap:anywhere;
         font-variant-numeric:tabular-nums;
+      }
+
+      .bb-inst-page .bb-inst-metrics > div {
+        text-align:center;
       }
 
       .bb-inst-page .bb-inst-heading {
@@ -9611,23 +9602,14 @@ function renderPaymentPlans() {
 
             <div>
               <span class="bb-inst-label">
-                To Pay · After 7 Days
+                To Pay · Days 8–14
               </span>
               <span class="bb-inst-metric-value">
-                ${formatCurrency(afterWeekTotal)}
+                ${formatCurrency(secondWeekTotal)}
               </span>
             </div>
           </div>
 
-          ${
-            processing.length
-              ? `
-                <div class="bb-inst-meta" style="margin-top:10px;">
-                  Remaining balance includes processing payments.
-                </div>
-              `
-              : ""
-          }
         </section>
 
         ${
@@ -9737,43 +9719,31 @@ function renderPaymentPlans() {
 
         <section>
           <div class="bb-inst-heading">
-            <h2>Active Plans · ${active.length}</h2>
+            <h2>Active Plans · ${visibleActive.length}</h2>
 
-          </div>
-
-          <div
-            role="group"
-            aria-label="Sort active plans"
-            style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"
-          >
-            ${[
-              ["due", "Next Due"],
-              ["app", "By App"],
-              ["balance", "Balance"]
-            ]
-              .map(
-                ([key, text]) => `
+            ${
+              appOptions.length > 1
+                ? `
                   <button
                     type="button"
                     class="bb-outline-pill"
-                    aria-pressed="${planSort === key}"
-                    onclick="bbSetPlanSort('${key}')"
+                    onclick="bbOpenPlanAppPicker()"
+                    aria-haspopup="dialog"
                     style="
                       min-height:40px;
-                      padding:6px 12px;
+                      padding:6px 10px;
                       font-size:var(--text-xs);
-                      ${
-                        planSort === key
-                          ? "border-color:var(--accent);color:var(--accent);background:var(--accent-dim);"
-                          : ""
-                      }
                     "
                   >
-                    ${text}
+                    Sort${
+                      selectedApp
+                        ? ` · ${escapeHtml(selectedApp)}`
+                        : ""
+                    } ›
                   </button>
                 `
-              )
-              .join("")}
+                : ""
+            }
           </div>
 
           <div
@@ -9781,7 +9751,7 @@ function renderPaymentPlans() {
             id="bbInstallmentsActiveList"
           >
             ${
-                            planListHtml ||
+              shown.map(planCard).join("") ||
               `
                 <div class="card bb-inst-empty">
                   ${
@@ -9804,7 +9774,7 @@ function renderPaymentPlans() {
           </div>
 
           ${
-            planSort !== "app" && active.length > 6
+            visibleActive.length > 6
               ? `
                 <button
                   type="button"
@@ -9822,7 +9792,7 @@ function renderPaymentPlans() {
                   ${
                     expanded
                       ? "Show Fewer Plans"
-                      : `Show All ${active.length} Plans`
+                      : `Show All ${visibleActive.length} Plans`
                   }
                 </button>
               `
@@ -9849,6 +9819,155 @@ function renderPaymentPlans() {
     </div>
   `;
 }
+function bbClosePlanAppPicker() {
+  const container = document.getElementById("bbPlanAppPicker");
+
+  if (!container) return;
+
+  if (container._bbEscape) {
+    document.removeEventListener("keydown", container._bbEscape);
+  }
+
+  container.remove();
+}
+
+function bbOpenPlanAppPicker() {
+  if (currentRoute !== "payment-plans") return;
+
+  bbClosePlanAppPicker();
+
+  const options = window.bbPlanAppOptions || [];
+  const selected = routeParams.bbPlanApp || "";
+
+  const optionStyle = isSelected => `
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    width:100%;
+    min-height:52px;
+    padding:12px 16px;
+    border:1px solid ${isSelected ? "var(--accent)" : "var(--border)"};
+    border-radius:14px;
+    background:${isSelected ? "var(--accent-dim)" : "var(--surface-2)"};
+    color:${isSelected ? "var(--accent)" : "var(--text)"};
+    font:inherit;
+    font-weight:700;
+    text-align:left;
+    cursor:pointer;
+  `;
+
+  const totalCount = options.reduce(
+    (sum, option) => sum + option.count,
+    0
+  );
+
+  const rows = [
+    `
+      <button
+        type="button"
+        style="${optionStyle(!selected)}"
+        aria-pressed="${!selected}"
+        onclick="bbSetPlanApp(-1)"
+      >
+        <span>All Apps</span>
+        <span>${totalCount} ${totalCount === 1 ? "plan" : "plans"}</span>
+      </button>
+    `,
+    ...options.map(
+      (option, index) => `
+        <button
+          type="button"
+          style="${optionStyle(option.provider === selected)}"
+          aria-pressed="${option.provider === selected}"
+          onclick="bbSetPlanApp(${index})"
+        >
+          <span>Only ${escapeHtml(option.provider)}</span>
+          <span>
+            ${option.count} ${option.count === 1 ? "plan" : "plans"}
+            · ${formatCurrency(option.remaining)}
+          </span>
+        </button>
+      `
+    )
+  ];
+
+  const container = document.createElement("div");
+  container.id = "bbPlanAppPicker";
+
+  container.innerHTML = `
+    <div
+      class="sheet-overlay show"
+      onclick="bbClosePlanAppPicker()"
+    ></div>
+
+    <div
+      class="sheet show"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Show installment plans by app"
+      style="max-width:520px;margin:0 auto;"
+    >
+      <div class="sheet-handle"></div>
+
+      <div class="sheet-nav">
+        <div style="width:54px"></div>
+        <div class="sheet-title">Sort by App</div>
+        <button
+          type="button"
+          class="nav-button"
+          onclick="bbClosePlanAppPicker()"
+        >
+          Close
+        </button>
+      </div>
+
+      <div class="sheet-body" style="display:grid;gap:10px;">
+        ${rows.join("")}
+      </div>
+    </div>
+  `;
+
+  container._bbEscape = event => {
+    if (event.key === "Escape") bbClosePlanAppPicker();
+  };
+
+  document.addEventListener("keydown", container._bbEscape);
+  document.body.appendChild(container);
+}
+
+function bbSetPlanApp(index) {
+  if (currentRoute !== "payment-plans") return;
+
+  const options = window.bbPlanAppOptions || [];
+  const provider =
+    index >= 0 && options[index] ? options[index].provider : "";
+
+  const position = {
+    window: window.scrollY || 0,
+    main:
+      document.querySelector("#app .main-content")
+        ?.scrollTop || 0
+  };
+
+  routeParams = {
+    ...routeParams,
+    bbPlanApp: provider
+  };
+
+  bbClosePlanAppPicker();
+  render();
+
+  requestAnimationFrame(() => {
+    if (currentRoute !== "payment-plans") return;
+
+    window.scrollTo(0, position.window);
+
+    const main = document.querySelector("#app .main-content");
+
+    if (main) main.scrollTop = position.main;
+  });
+}
 
 function bbSetUpcomingLimit(limit) {
   if (currentRoute !== "payment-plans") return;
@@ -9866,35 +9985,6 @@ function bbSetUpcomingLimit(limit) {
       500,
       Math.max(3, Number(limit) || 3)
     )
-  };
-
-  render();
-
-  requestAnimationFrame(() => {
-    if (currentRoute !== "payment-plans") return;
-
-    window.scrollTo(0, position.window);
-
-    const main = document.querySelector("#app .main-content");
-
-    if (main) main.scrollTop = position.main;
-  });
-}
-function bbSetPlanSort(sort) {
-  if (currentRoute !== "payment-plans") return;
-
-  const position = {
-    window: window.scrollY || 0,
-    main:
-      document.querySelector("#app .main-content")
-        ?.scrollTop || 0
-  };
-
-  routeParams = {
-    ...routeParams,
-    bbPlanSort: ["due", "app", "balance"].includes(sort)
-      ? sort
-      : "due"
   };
 
   render();
