@@ -3502,9 +3502,7 @@ function navigate(route, params = {}) {
     refreshPlaidSandboxAutomatically();
   }
 
-  if (route === "bills") {
-    initBillSwipeHandlers();
-  }
+ 
 }
 let transactionSearchTimer = null;
 
@@ -7728,9 +7726,6 @@ function setBillSort(sort) {
   closeBillSortSheet();
   render();
 
-  if (currentRoute === "bills") {
-    initBillSwipeHandlers();
-  }
 }
 function renderCalendar() {
   const viewDate = routeParams.month
