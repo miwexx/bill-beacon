@@ -13999,7 +13999,55 @@ window.openBillActionRemove = function (billId) {
 function closeBillDetailsSheet() {
   document.getElementById('billDetailsContainer')?.remove();
 }
+function getBillRepeatLabel(bill) {
+  if (!bill?.installmentPlanId) return bill?.recurrence || "None";
 
+  const labelForDays = days => {
+    if (!Number.isFinite(days) || days <= 0) return "";
+    if (days === 7) return "Weekly";
+    if (days === 14) return "Every 2 Weeks";
+    if (days >= 28 && days <= 31) return "Monthly";
+    if (days >= 89 && days <= 92) return "Quarterly";
+    return `Every ${days} Days`;
+  };
+
+  const saved = Number(bill.installmentFrequencyDays);
+  const savedLabel = labelForDays(saved);
+  if (savedLabel) return savedLabel;
+
+  // Older or imported plans may not store a frequency. Infer it from
+  // the plan's own payment dates without changing any record.
+  const dates = Store.getBills()
+    .filter(item => item.installmentPlanId === bill.installmentPlanId)
+    .map(item => new Date(item.dueDate))
+    .filter(date => Number.isFinite(date.getTime()))
+    .sort((a, b) => a - b);
+
+  const gaps = [];
+
+  for (let index = 1; index < dates.length; index += 1) {
+    const first = new Date(
+      dates[index - 1].getFullYear(),
+      dates[index - 1].getMonth(),
+      dates[index - 1].getDate(),
+      12
+    );
+
+    const second = new Date(
+      dates[index].getFullYear(),
+      dates[index].getMonth(),
+      dates[index].getDate(),
+      12
+    );
+
+    gaps.push(Math.round((second - first) / 86400000));
+  }
+
+  gaps.sort((a, b) => a - b);
+
+  return labelForDays(gaps[Math.floor(gaps.length / 2)]) ||
+    "Installment Plan";
+}
 function openBillDetailsSheet(billId) {
   const bill = Store.getBill(billId);
 
@@ -14271,7 +14319,7 @@ function openBillDetailsSheet(billId) {
 )}
           ${detailRow("Pay Cycle", getPayCycleLabel(bill))}
           ${detailRow("Category", category.label)}
-          ${detailRow("Repeats", bill.recurrence)}
+          ${detailRow("Repeats", getBillRepeatLabel(bill))}
 
           ${
             bill.paymentMethod
