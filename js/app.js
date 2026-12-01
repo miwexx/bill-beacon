@@ -7469,24 +7469,57 @@ function initBillSwipeHandlers() {
     const row = wrapper.querySelector('.bill-row');
     if (!row) return;
 
+    const background = wrapper.querySelector('.bill-swipe-background');
+
     let startX = 0;
     let startY = 0;
     let currentX = 0;
     let active = false;     // true only while a finger/pen gesture is down
     let dragging = false;   // true = horizontal swipe
     let decided = false;    // have we decided swipe vs scroll?
+    let resetTimer = null;
 
     const billId = wrapper.dataset.billId || '';
     const commitDistance = 90; // must swipe this far to delete/edit
     const maxShift = 120;      // clamp horizontal shift
+    const returnMs = 280;      // smooth snap-back duration
 
-    const reset = () => {
+    const clearVisuals = () => {
+      wrapper.classList.remove('swipe-left', 'swipe-right');
+      row.style.transition = '';
+      row.style.transform = 'translateX(0px)';
+
+      if (background) {
+        background.style.transition = '';
+        background.style.opacity = '';
+      }
+    };
+
+    // Returns the row smoothly. The colored action bar fades out while
+    // the row slides back, then the swipe classes are removed.
+    const reset = (animate = true) => {
+      clearTimeout(resetTimer);
+
       active = false;
       dragging = false;
       decided = false;
       currentX = 0;
-      wrapper.classList.remove('swipe-left', 'swipe-right');
+
+      if (!animate) {
+        clearVisuals();
+        return;
+      }
+
+      row.style.transition =
+        `transform ${returnMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
       row.style.transform = 'translateX(0px)';
+
+      if (background) {
+        background.style.transition = `opacity ${returnMs}ms ease`;
+        background.style.opacity = '0';
+      }
+
+      resetTimer = setTimeout(clearVisuals, returnMs + 30);
     };
 
     const getPoint = (event) =>
@@ -7495,6 +7528,9 @@ function initBillSwipeHandlers() {
     const onStart = (event) => {
       // Desktop mouse hover/clicks must never open swipe actions.
       if (event.pointerType === 'mouse') return;
+
+      clearTimeout(resetTimer);
+      clearVisuals();
 
       active = true;
       const p = getPoint(event);
@@ -7528,6 +7564,9 @@ function initBillSwipeHandlers() {
 
       currentX = deltaX;
       const limited = Math.max(Math.min(deltaX, maxShift), -maxShift);
+
+      // Follow the finger directly while dragging.
+      row.style.transition = 'none';
       row.style.transform = `translateX(${limited}px)`;
 
       if (limited > 0) {
@@ -7550,7 +7589,7 @@ function initBillSwipeHandlers() {
       const wasDragging = dragging;
 
       // Always return the row first. A short swipe cancels.
-      reset();
+      reset(true);
 
       if (!wasDragging || !billId) return;
 
@@ -7563,7 +7602,7 @@ function initBillSwipeHandlers() {
 
     // Interrupted gestures never delete or edit.
     const onCancel = () => {
-      if (active) reset();
+      if (active) reset(true);
     };
 
     row.addEventListener('touchstart', onStart, { passive: true });
