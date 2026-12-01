@@ -9766,7 +9766,7 @@ function renderPaymentPlans() {
                     onclick="openInstallmentPlanForm()"
                     style="width:100%;margin-top:12px;"
                   >
-                    Add installment plan
+                    Add Installment Plan
                   </button>
                 </div>
               `
