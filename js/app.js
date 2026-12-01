@@ -9154,6 +9154,18 @@ function renderPaymentPlans() {
 
   const shown = expanded ? active : active.slice(0, 6);
 
+  const upcomingLimit = Math.max(
+    3,
+    Number(routeParams.bbUpcomingLimit) || 3
+  );
+
+  const upcomingShown = upcoming.slice(0, upcomingLimit);
+
+  const upcomingRemaining = Math.max(
+    0,
+    upcoming.length - upcomingShown.length
+  );
+
   const dueLabel = entry =>
     entry.day
       ? formatDate(entry.bill.dueDate, "short")
@@ -9598,9 +9610,11 @@ function renderPaymentPlans() {
             <h2>Upcoming Payments</h2>
             <span class="bb-inst-small">
               ${
-                upcoming.length
-                  ? `Next ${Math.min(3, upcoming.length)}`
-                  : ""
+                upcoming.length > 3
+                  ? `Showing ${upcomingShown.length} of ${upcoming.length}`
+                  : upcoming.length
+                    ? `Next ${upcoming.length}`
+                    : ""
               }
             </span>
           </div>
@@ -9608,7 +9622,7 @@ function renderPaymentPlans() {
           <div class="card">
             ${
               upcoming.length
-                ? upcoming.slice(0, 3).map(paymentRow).join("")
+                ? upcomingShown.map(paymentRow).join("")
                 : `
                   <div class="bb-inst-empty">
                     No upcoming payments waiting to be submitted.
@@ -9616,6 +9630,44 @@ function renderPaymentPlans() {
                 `
             }
           </div>
+
+          ${
+            upcoming.length > 3
+              ? `
+                <div style="display:flex;gap:10px;margin-top:12px;">
+                  ${
+                    upcomingRemaining
+                      ? `
+                        <button
+                          type="button"
+                          class="bb-outline-pill"
+                          onclick="bbSetUpcomingLimit(${upcomingLimit + 5})"
+                          style="flex:1;min-height:44px;justify-content:center;"
+                        >
+                          Show ${Math.min(5, upcomingRemaining)} More
+                        </button>
+                      `
+                      : ""
+                  }
+
+                  ${
+                    upcomingLimit > 3
+                      ? `
+                        <button
+                          type="button"
+                          class="bb-outline-pill"
+                          onclick="bbSetUpcomingLimit(3)"
+                          style="flex:1;min-height:44px;justify-content:center;"
+                        >
+                          Show Less
+                        </button>
+                      `
+                      : ""
+                  }
+                </div>
+              `
+              : ""
+          }
         </section>
 
         <section>
@@ -9695,6 +9747,36 @@ function renderPaymentPlans() {
   `;
 }
 
+function bbSetUpcomingLimit(limit) {
+  if (currentRoute !== "payment-plans") return;
+
+  const position = {
+    window: window.scrollY || 0,
+    main:
+      document.querySelector("#app .main-content")
+        ?.scrollTop || 0
+  };
+
+  routeParams = {
+    ...routeParams,
+    bbUpcomingLimit: Math.min(
+      500,
+      Math.max(3, Number(limit) || 3)
+    )
+  };
+
+  render();
+
+  requestAnimationFrame(() => {
+    if (currentRoute !== "payment-plans") return;
+
+    window.scrollTo(0, position.window);
+
+    const main = document.querySelector("#app .main-content");
+
+    if (main) main.scrollTop = position.main;
+  });
+}
 function bbSetInstallmentsExpanded(expanded) {
   if (currentRoute !== "payment-plans") return;
 
