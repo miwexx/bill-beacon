@@ -7472,14 +7472,16 @@ function initBillSwipeHandlers() {
     let startX = 0;
     let startY = 0;
     let currentX = 0;
+    let active = false;     // true only while a finger/pen gesture is down
     let dragging = false;   // true = horizontal swipe
     let decided = false;    // have we decided swipe vs scroll?
 
     const billId = wrapper.dataset.billId || '';
-    const threshold = 35; // pixels to trigger action
-    const maxShift = 120; // clamp horizontal shift
+    const commitDistance = 90; // must swipe this far to delete/edit
+    const maxShift = 120;      // clamp horizontal shift
 
     const reset = () => {
+      active = false;
       dragging = false;
       decided = false;
       currentX = 0;
@@ -7491,6 +7493,10 @@ function initBillSwipeHandlers() {
       event.touches ? event.touches[0] : event;
 
     const onStart = (event) => {
+      // Desktop mouse hover/clicks must never open swipe actions.
+      if (event.pointerType === 'mouse') return;
+
+      active = true;
       const p = getPoint(event);
       startX = p.clientX;
       startY = p.clientY;
@@ -7500,12 +7506,13 @@ function initBillSwipeHandlers() {
     };
 
     const onMove = (event) => {
+      if (!active || event.pointerType === 'mouse') return;
+
       const p = getPoint(event);
       const deltaX = p.clientX - startX;
       const deltaY = p.clientY - startY;
 
       if (!decided) {
-        // Decide if this gesture is a swipe or a scroll
         if (Math.abs(deltaX) > Math.abs(deltaY) + 10) {
           dragging = true;   // horizontal swipe
           decided = true;
@@ -7513,17 +7520,12 @@ function initBillSwipeHandlers() {
           dragging = false;  // vertical scroll
           decided = true;
         } else {
-          // Small movement: don’t decide yet, allow scroll
-          return;
+          return;            // too small to decide; allow scroll
         }
       }
 
-      if (!dragging) {
-        // It’s a scroll: do nothing, let browser handle it
-        return;
-      }
+      if (!dragging) return;
 
-      // Only for horizontal swipe:
       currentX = deltaX;
       const limited = Math.max(Math.min(deltaX, maxShift), -maxShift);
       row.style.transform = `translateX(${limited}px)`;
@@ -7538,47 +7540,41 @@ function initBillSwipeHandlers() {
         wrapper.classList.remove('swipe-left', 'swipe-right');
       }
 
-      // Block scroll **only** when we’re actively swiping
       event.preventDefault();
     };
 
     const onEnd = () => {
-  if (!dragging) {
-    // Scroll gesture: nothing to do
-    reset();
-    return;
-  }
+      if (!active) return;
 
-  // Use the classes that onMove applied instead of raw distance
-  const isRight = wrapper.classList.contains('swipe-right');
-  const isLeft = wrapper.classList.contains('swipe-left');
+      const distance = currentX;
+      const wasDragging = dragging;
 
-  if (isRight) {
-    // Swipe right → delete
-    reset();
-    if (billId) {
-      confirmDeleteBill(billId);
-    }
-  } else if (isLeft) {
-    // Swipe left → edit
-    reset();
-    if (billId) {
-      openBillForm(billId);
-    }
-  } else {
-    reset();
-  }
-};
+      // Always return the row first. A short swipe cancels.
+      reset();
+
+      if (!wasDragging || !billId) return;
+
+      if (distance >= commitDistance) {
+        confirmDeleteBill(billId);
+      } else if (distance <= -commitDistance) {
+        openBillForm(billId);
+      }
+    };
+
+    // Interrupted gestures never delete or edit.
+    const onCancel = () => {
+      if (active) reset();
+    };
 
     row.addEventListener('touchstart', onStart, { passive: true });
     row.addEventListener('touchmove', onMove, { passive: false });
     row.addEventListener('touchend', onEnd);
-    row.addEventListener('touchcancel', onEnd);
+    row.addEventListener('touchcancel', onCancel);
 
     row.addEventListener('pointerdown', onStart);
     row.addEventListener('pointermove', onMove);
     row.addEventListener('pointerup', onEnd);
-    row.addEventListener('pointercancel', onEnd);
+    row.addEventListener('pointercancel', onCancel);
   });
 }
 function closeBillSortSheet() {
