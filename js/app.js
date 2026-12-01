@@ -9148,11 +9148,45 @@ function renderPaymentPlans() {
   const weekTotal = dashboardMoneyTotal(
     dueThisWeek.map(entry => entry.bill.amount)
   );
-
+  const afterWeekTotal = dashboardMoneyTotal(
+    upcoming
+      .filter(entry => entry.day > weekEnd)
+      .map(entry => entry.bill.amount)
+  );
   const expanded =
     routeParams.bbInstallmentsExpanded === true;
 
-  const shown = expanded ? active : active.slice(0, 6);
+  const planSort = ["due", "app", "balance"].includes(
+    routeParams.bbPlanSort
+  )
+    ? routeParams.bbPlanSort
+    : "due";
+
+  const sortedActive = [...active];
+
+  if (planSort === "app") {
+    sortedActive.sort(
+      (a, b) =>
+        String(a.provider).localeCompare(
+          String(b.provider),
+          undefined,
+          {sensitivity: "base"}
+        ) ||
+        Number(a.processingOnly) - Number(b.processingOnly) ||
+        time(a.next) - time(b.next)
+    );
+  } else if (planSort === "balance") {
+    sortedActive.sort(
+      (a, b) =>
+        Number(b.remaining) - Number(a.remaining) ||
+        time(a.next) - time(b.next)
+    );
+  }
+
+  const shown =
+    planSort === "app" || expanded
+      ? sortedActive
+      : sortedActive.slice(0, 6);
 
   const upcomingLimit = Math.max(
     3,
@@ -9308,6 +9342,40 @@ function renderPaymentPlans() {
       </button>
     `;
   };
+
+    const planListHtml =
+    planSort === "app"
+      ? [
+          ...sortedActive.reduce((map, plan) => {
+            if (!map.has(plan.provider)) map.set(plan.provider, []);
+            map.get(plan.provider).push(plan);
+            return map;
+          }, new Map())
+        ]
+          .map(
+            ([provider, plans]) => `
+              <div
+                class="bb-inst-heading"
+                style="margin:14px 2px 2px;"
+              >
+                <h2 style="font-size:var(--text-sm);">
+                  ${escapeHtml(provider)} · ${plans.length}
+                </h2>
+
+                <span class="bb-inst-small">
+                  ${formatCurrency(
+                    dashboardMoneyTotal(
+                      plans.map(plan => plan.remaining)
+                    )
+                  )} remaining
+                </span>
+              </div>
+
+              ${plans.map(planCard).join("")}
+            `
+          )
+          .join("")
+      : shown.map(planCard).join("");
 
   return `
     ${renderBillsAndPlansHeader("plans")}
@@ -9543,13 +9611,10 @@ function renderPaymentPlans() {
 
             <div>
               <span class="bb-inst-label">
-                Processing · ${processing.length}
+                To Pay · After 7 Days
               </span>
-              <span
-                class="bb-inst-metric-value"
-                style="color:#79b9ff;"
-              >
-                ${formatCurrency(pendingTotal)}
+              <span class="bb-inst-metric-value">
+                ${formatCurrency(afterWeekTotal)}
               </span>
             </div>
           </div>
@@ -9674,18 +9739,41 @@ function renderPaymentPlans() {
           <div class="bb-inst-heading">
             <h2>Active Plans · ${active.length}</h2>
 
-            <button
-              type="button"
-              class="bb-outline-pill"
-              onclick="openCompletedPlansHistory()"
-              style="
-                min-height:40px;
-                padding:6px 10px;
-                font-size:var(--text-xs);
-              "
-            >
-              Completed · ${completed.length} ›
-            </button>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Sort active plans"
+            style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"
+          >
+            ${[
+              ["due", "Next Due"],
+              ["app", "By App"],
+              ["balance", "Balance"]
+            ]
+              .map(
+                ([key, text]) => `
+                  <button
+                    type="button"
+                    class="bb-outline-pill"
+                    aria-pressed="${planSort === key}"
+                    onclick="bbSetPlanSort('${key}')"
+                    style="
+                      min-height:40px;
+                      padding:6px 12px;
+                      font-size:var(--text-xs);
+                      ${
+                        planSort === key
+                          ? "border-color:var(--accent);color:var(--accent);background:var(--accent-dim);"
+                          : ""
+                      }
+                    "
+                  >
+                    ${text}
+                  </button>
+                `
+              )
+              .join("")}
           </div>
 
           <div
@@ -9693,7 +9781,7 @@ function renderPaymentPlans() {
             id="bbInstallmentsActiveList"
           >
             ${
-              shown.map(planCard).join("") ||
+                            planListHtml ||
               `
                 <div class="card bb-inst-empty">
                   ${
@@ -9716,7 +9804,7 @@ function renderPaymentPlans() {
           </div>
 
           ${
-            active.length > 6
+            planSort !== "app" && active.length > 6
               ? `
                 <button
                   type="button"
@@ -9736,6 +9824,21 @@ function renderPaymentPlans() {
                       ? "Show Fewer Plans"
                       : `Show All ${active.length} Plans`
                   }
+                </button>
+              `
+              : ""
+          }
+
+          ${
+            completed.length
+              ? `
+                <button
+                  type="button"
+                  class="bb-inst-small"
+                  onclick="openCompletedPlansHistory()"
+                  style="display:block;margin:16px auto 0;padding:10px;border:0;background:none;text-decoration:underline;cursor:pointer;"
+                >
+                  Completed plans · ${completed.length}
                 </button>
               `
               : ""
@@ -9763,6 +9866,35 @@ function bbSetUpcomingLimit(limit) {
       500,
       Math.max(3, Number(limit) || 3)
     )
+  };
+
+  render();
+
+  requestAnimationFrame(() => {
+    if (currentRoute !== "payment-plans") return;
+
+    window.scrollTo(0, position.window);
+
+    const main = document.querySelector("#app .main-content");
+
+    if (main) main.scrollTop = position.main;
+  });
+}
+function bbSetPlanSort(sort) {
+  if (currentRoute !== "payment-plans") return;
+
+  const position = {
+    window: window.scrollY || 0,
+    main:
+      document.querySelector("#app .main-content")
+        ?.scrollTop || 0
+  };
+
+  routeParams = {
+    ...routeParams,
+    bbPlanSort: ["due", "app", "balance"].includes(sort)
+      ? sort
+      : "due"
   };
 
   render();
