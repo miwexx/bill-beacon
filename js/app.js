@@ -10893,7 +10893,7 @@ function openPaymentPlanActions(planId) {
           onclick="openExistingPaymentPlanEditor('${escapeInlineString(planId)}')"
         >
           ${svgIcon("gear", 20)}
-          Edit Payment
+          Edit Plan
         </button>
 
         
@@ -10995,8 +10995,112 @@ async function payPaymentPlanInFull(planId) {
     render();
   } catch (error) { alert(error.message || "Could not record payoff."); }
 }
+function bbPlanEditAmounts(editable, mode, amountCents, balanceCents) {
+  const count = editable.length;
 
-function openExistingPaymentPlanEditor(planId) {
+  if (!count || !mode) return new Map();
+
+  const result = new Map();
+
+  if (mode === "amount") {
+    editable.forEach(bill => result.set(bill.id, amountCents));
+    return result;
+  }
+
+  const base = Math.floor(balanceCents / count);
+  const remainder = balanceCents - base * count;
+
+  editable.forEach((bill, index) => {
+    result.set(
+      bill.id,
+      index === count - 1 ? base + remainder : base
+    );
+  });
+
+  return result;
+}
+
+function bbApplyPlanEdit(planId, newName, centsById) {
+  const planBills = Store.getBills().filter(
+    bill => bill.installmentPlanId === planId
+  );
+
+  const before = new Map(
+    planBills.map(bill => [
+      bill.id,
+      {
+        name: bill.name,
+        installmentStore: bill.installmentStore,
+        amount: bill.amount,
+        installmentOriginalTotal: bill.installmentOriginalTotal
+      }
+    ])
+  );
+
+  const currentName =
+    planBills[0]?.installmentStore?.trim() ||
+    String(planBills[0]?.name || "").trim();
+
+  const nameChanged = Boolean(newName) && newName !== currentName;
+
+  try {
+    planBills.forEach(bill => {
+      const updates = {};
+
+      if (nameChanged) {
+        updates.name = newName;
+        updates.installmentStore = newName;
+      }
+
+      if (centsById.has(bill.id)) {
+        const amount = centsById.get(bill.id) / 100;
+
+        if (Number(bill.amount) !== amount) {
+          updates.amount = amount;
+        }
+      }
+
+      if (Object.keys(updates).length) {
+        Store.updateBill(bill.id, updates);
+      }
+    });
+
+    if (centsById.size) {
+      const fresh = Store.getBills().filter(
+        bill => bill.installmentPlanId === planId
+      );
+
+      const total = dashboardMoneyTotal(
+        fresh.map(bill => bill.amount)
+      );
+
+      fresh.forEach(bill => {
+        if (
+          bill.installmentOriginalTotal != null &&
+          Number(bill.installmentOriginalTotal) !== total
+        ) {
+          Store.updateBill(bill.id, {
+            installmentOriginalTotal: total
+          });
+        }
+      });
+    }
+  } catch (error) {
+    before.forEach((values, id) => {
+      try {
+        Store.updateBill(id, values);
+      } catch (rollbackError) {
+        console.warn("Plan edit rollback failed", rollbackError);
+      }
+    });
+
+    throw error;
+  }
+
+  return {nameChanged, currentName};
+}
+
+function openSinglePaymentEditor(planId) {
   if (document.getElementById("bbPlanEditPicker")) return;
   const eligible = bbPlanEditablePayments(planId);
   if (!eligible.length) { alert("No Unpaid Payments Are Available To Edit."); return; }
@@ -11007,7 +11111,7 @@ function openExistingPaymentPlanEditor(planId) {
   dialog.setAttribute("aria-labelledby","bbPlanEditPickerTitle");
   dialog.style.cssText = "position:fixed!important;inset:0!important;margin:auto!important;width:min(92vw,440px)!important;max-height:85dvh!important;overflow:auto!important;box-sizing:border-box;padding:20px!important;border:1px solid var(--border);border-radius:18px;background:var(--surface,#20202b);color:var(--text,#fff);";
   dialog.innerHTML = `<style>#bbPlanEditPicker::backdrop{background:rgba(0,0,0,.65);}</style>
-    <h2 id="bbPlanEditPickerTitle" style="margin:0 0 14px;font-size:20px;">Edit Payment</h2>
+    <h2 id="bbPlanEditPickerTitle" style="margin:0 0 14px;font-size:20px;">Edit One Payment</h2>
     <label for="bbPlanEditChoice" style="display:block;margin-bottom:10px;font-weight:700;">Choose A Payment</label>
     <select id="bbPlanEditChoice" style="width:100%;min-height:48px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit;">
       ${eligible.map(bill => `<option value="${escapeHtml(bill.id)}">Payment ${escapeHtml(bill.installmentNumber || '—')} · ${escapeHtml(formatDate(bill.dueDate,'short'))} · ${escapeHtml(formatCurrency(bill.amount))}</option>`).join('')}
@@ -11048,6 +11152,360 @@ function openExistingPaymentPlanEditor(planId) {
   catch (error) { cancel(); alert("Could Not Open The Payment Picker. Nothing Was Changed."); }
 }
 
+function openExistingPaymentPlanEditor(planId) {
+  if (document.getElementById("bbPlanEditPicker")) return;
+
+  const planBills = Store.getBills().filter(
+    bill => bill.installmentPlanId === planId
+  );
+
+  if (!planBills.length) {
+    alert("Payment plan not found.");
+    return;
+  }
+
+  const editable = bbPlanEditablePayments(planId).filter(
+    bill => !isOccurrenceProcessing(bill, new Date(bill.dueDate))
+  );
+
+  const processingCount = bbPlanEditablePayments(planId).length -
+    editable.length;
+
+  const session = bbLFSession();
+
+  const snapshots = new Map(
+    editable.map(bill => [String(bill.id), JSON.stringify(bill)])
+  );
+
+  const first = planBills
+    .slice()
+    .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))[0];
+
+  const currentName =
+    first.installmentStore?.trim() ||
+    String(first.name || "")
+      .replace(/\s+Payment Plan$/i, "")
+      .trim();
+
+  const centsOf = value => Math.round(Number(value) * 100);
+  const moneyOf = cents => (cents / 100).toFixed(2);
+
+  const currentCents = editable.map(bill => centsOf(bill.amount));
+  const currentBalance = currentCents.reduce((sum, value) => sum + value, 0);
+  const count = editable.length;
+  const startAmount = count ? currentCents[0] : 0;
+  const mixed = new Set(currentCents).size > 1;
+
+  const dialog = document.createElement("dialog");
+  dialog.id = "bbPlanEditPicker";
+  dialog.setAttribute("aria-labelledby", "bbPlanEditTitle");
+
+  dialog.style.cssText =
+    "position:fixed!important;inset:0!important;margin:auto!important;" +
+    "width:min(92vw,440px)!important;max-height:85dvh!important;" +
+    "overflow:auto!important;box-sizing:border-box;padding:20px!important;" +
+    "border:1px solid var(--border);border-radius:18px;" +
+    "background:var(--surface,#20202b);color:var(--text,#fff);";
+
+  const fieldStyle =
+    "width:100%;min-height:48px;padding:10px;border:1px solid var(--border);" +
+    "border-radius:10px;background:var(--surface-2);color:var(--text);" +
+    "font:inherit;box-sizing:border-box;";
+
+  const labelStyle =
+    "display:block;margin:14px 0 8px;font-weight:700;";
+
+  dialog.innerHTML = `
+    <style>#bbPlanEditPicker::backdrop{background:rgba(0,0,0,.65);}</style>
+
+    <h2 id="bbPlanEditTitle" style="margin:0 0 4px;font-size:20px;">
+      Edit Plan
+    </h2>
+
+    <label for="bbPlanEditName" style="${labelStyle}">Plan name</label>
+    <input
+      id="bbPlanEditName"
+      type="text"
+      maxlength="80"
+      value="${escapeHtml(currentName)}"
+      style="${fieldStyle}"
+    />
+
+    ${
+      count
+        ? `
+          <label for="bbPlanEditAmount" style="${labelStyle}">
+            Amount per remaining payment
+          </label>
+          <input
+            id="bbPlanEditAmount"
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            step="0.01"
+            value="${moneyOf(startAmount)}"
+            style="${fieldStyle}"
+          />
+
+          <label for="bbPlanEditBalance" style="${labelStyle}">
+            Remaining balance
+          </label>
+          <input
+            id="bbPlanEditBalance"
+            type="number"
+            inputmode="decimal"
+            min="0.01"
+            step="0.01"
+            value="${moneyOf(currentBalance)}"
+            style="${fieldStyle}"
+          />
+
+          <p
+            data-summary
+            style="font-size:var(--text-sm);line-height:1.5;color:var(--text-muted);margin:12px 0 0;"
+          >
+            Applies to ${count} unpaid
+            ${count === 1 ? "payment" : "payments"}.
+            Paid payments keep their original amounts.
+            ${
+              processingCount
+                ? `${processingCount} processing
+                   ${processingCount === 1 ? "payment is" : "payments are"}
+                   not changed.`
+                : ""
+            }
+            ${
+              mixed
+                ? "These payments currently have different amounts. Changing either amount sets them all."
+                : ""
+            }
+          </p>
+        `
+        : `
+          <p style="font-size:var(--text-sm);line-height:1.5;color:var(--text-muted);margin:12px 0 0;">
+            No unpaid payments can change amount right now. You can still
+            rename the plan.
+          </p>
+        `
+    }
+
+    <p
+      data-error
+      role="alert"
+      hidden
+      style="color:var(--overdue);font-size:var(--text-sm);margin:12px 0 0;"
+    ></p>
+
+    <div style="display:flex;gap:10px;margin-top:18px;">
+      <button type="button" data-cancel class="btn-secondary" style="flex:1;min-height:44px;">Cancel</button>
+      <button type="button" data-save class="btn-primary" style="flex:1;min-height:44px;">Save Plan</button>
+    </div>
+
+    ${
+      count
+        ? `
+          <button
+            type="button"
+            data-single
+            style="display:block;margin:14px auto 0;padding:8px;border:0;background:none;color:var(--text-secondary);font:inherit;font-size:var(--text-sm);text-decoration:underline;cursor:pointer;"
+          >
+            Edit one payment instead
+          </button>
+        `
+        : ""
+    }
+  `;
+
+  const nameInput = dialog.querySelector("#bbPlanEditName");
+  const amountInput = dialog.querySelector("#bbPlanEditAmount");
+  const balanceInput = dialog.querySelector("#bbPlanEditBalance");
+  const errorBox = dialog.querySelector("[data-error]");
+
+  let mode = null;
+
+  const showError = message => {
+    errorBox.hidden = !message;
+    errorBox.textContent = message || "";
+  };
+
+  if (amountInput && balanceInput) {
+    amountInput.addEventListener("input", () => {
+      mode = "amount";
+      const cents = centsOf(amountInput.value);
+
+      if (Number.isFinite(cents) && cents > 0) {
+        balanceInput.value = moneyOf(cents * count);
+      }
+    });
+
+    balanceInput.addEventListener("input", () => {
+      mode = "balance";
+      const cents = centsOf(balanceInput.value);
+
+      if (Number.isFinite(cents) && cents > 0) {
+        amountInput.value = moneyOf(Math.floor(cents / count));
+      }
+    });
+  }
+
+  let finished = false;
+
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    window.removeEventListener("billbeacon:signed-out", cancel);
+    window.removeEventListener("billbeacon:household-ready", cancel);
+    if (dialog.open) dialog.close();
+    dialog.remove();
+  };
+
+  dialog.querySelector("[data-cancel]").onclick = cancel;
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    cancel();
+  });
+  dialog.addEventListener("close", cancel);
+  window.addEventListener("billbeacon:signed-out", cancel);
+  window.addEventListener("billbeacon:household-ready", cancel);
+
+  const single = dialog.querySelector("[data-single]");
+
+  if (single) {
+    single.onclick = () => {
+      cancel();
+      openSinglePaymentEditor(planId);
+    };
+  }
+
+  dialog.querySelector("[data-save]").onclick = () => {
+    showError("");
+
+    const newName = nameInput.value.trim().replace(/\s+/g, " ");
+
+    if (!newName) {
+      showError("Enter a plan name.");
+      return;
+    }
+
+    let centsById = new Map();
+
+    if (mode) {
+      const amountCents = centsOf(amountInput.value);
+      const balanceCents = centsOf(balanceInput.value);
+
+      const chosen = mode === "amount" ? amountCents : balanceCents;
+
+      if (
+        !Number.isFinite(chosen) ||
+        chosen < (mode === "amount" ? 1 : count) ||
+        chosen > 100000000
+      ) {
+        showError("Enter a valid amount.");
+        return;
+      }
+
+      centsById = bbPlanEditAmounts(
+        editable,
+        mode,
+        amountCents,
+        balanceCents
+      );
+    }
+
+    const fresh = bbPlanEditablePayments(planId).filter(
+      bill => !isOccurrenceProcessing(bill, new Date(bill.dueDate))
+    );
+
+    const changedSince =
+      session !== bbLFSession() ||
+      fresh.length !== editable.length ||
+      fresh.some(
+        bill => snapshots.get(String(bill.id)) !== JSON.stringify(bill)
+      );
+
+    if (changedSince) {
+      showError(
+        "This plan changed while you were editing. Cancel and reopen it."
+      );
+      return;
+    }
+
+    const amountChanged = editable.some(
+      bill =>
+        centsById.has(bill.id) &&
+        centsById.get(bill.id) !== centsOf(bill.amount)
+    );
+
+    if (newName === currentName && !amountChanged) {
+      cancel();
+      return;
+    }
+
+    const newBalance = editable.reduce(
+      (sum, bill) =>
+        sum +
+        (centsById.has(bill.id)
+          ? centsById.get(bill.id)
+          : centsOf(bill.amount)),
+      0
+    );
+
+    try {
+      const result = bbApplyPlanEdit(planId, newName, centsById);
+
+      const changes = [];
+
+      if (result.nameChanged) {
+        changes.push(`${result.currentName} → ${newName}`);
+      }
+
+      if (amountChanged) {
+        changes.push(
+          `remaining ${formatCurrency(currentBalance / 100)} → ` +
+          formatCurrency(newBalance / 100)
+        );
+      }
+
+      recordActivity({
+        action: "payment_plan_updated",
+        entityType: "payment_plan",
+        entityId: planId,
+        title: `${newName} plan updated`,
+        detail: changes.join(" · "),
+        before: {
+          installmentPlanId: planId,
+          name: currentName,
+          remaining: currentBalance / 100
+        },
+        after: {
+          installmentPlanId: planId,
+          name: newName,
+          remaining: newBalance / 100
+        }
+      });
+    } catch (error) {
+      showError(
+        error.message ||
+        "Could not save the plan. Nothing was changed."
+      );
+      return;
+    }
+
+    cancel();
+    closePaymentPlanActions();
+    closePaymentPlanDetails();
+    render();
+  };
+
+  document.body.appendChild(dialog);
+
+  try {
+    dialog.showModal();
+  } catch (error) {
+    cancel();
+    alert("Could Not Open The Plan Editor. Nothing Was Changed.");
+  }
+}
 
 function closeCategorySpendingSheet() {
   document
