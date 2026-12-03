@@ -6501,45 +6501,65 @@ section.dashboard-month-card:active {
 }
 
 /* ============================================================
-   TRIAL: Violet Night Theme & Neutralized Progress Bars
+   TRIAL: Violet Night Full Palette Override
    ============================================================ */
+
+/* 1. Global Gradient & Accent Variables */
 :root,
 [data-theme="dark"] {
-  /* Softer, high-contrast violet accent */
   --accent: #a78bfa !important;
+  --accent-bright: #c4b5fd !important;
   --accent-dim: rgba(167, 139, 250, 0.16) !important;
   --accent-glow: rgba(167, 139, 250, 0.35) !important;
 
-  /* Calmer violet-to-indigo gradient for buttons & hero cards */
+  /* Replaces all sunset gradients with calm violet-to-indigo */
   --sunset: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%) !important;
   --sunset-soft: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(99, 102, 241, 0.10) 100%) !important;
   --sunset-text: linear-gradient(135deg, #c4b5fd 0%, #a78bfa 100%) !important;
 
-  /* Slightly brighter secondary & muted text for better legibility */
   --text-secondary: #c4c4d4 !important;
   --text-muted: #8c8ca3 !important;
-
-  /* Separate color for Installments category so Bills and Plans don't share the same purple */
   --cat-paymentplans: #818cf8 !important;
 }
 
-/* 1. Eliminate the distracting neon orange/pink glow on the floating tab dock */
+/* 2. All Main Action Buttons (Make a Payment, Mark Next Payment Paid, Pay In Full, Move Bill) */
+.btn-primary,
+button.btn-primary,
+#acceptHouseholdInviteButton,
+[class*="btn-primary"] {
+  background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%) !important;
+  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.28) !important;
+  color: #ffffff !important;
+}
+
+/* 3. Floating Action Button (+) */
+.fab {
+  background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%) !important;
+  box-shadow: 0 4px 20px rgba(124, 58, 237, 0.35) !important;
+}
+
+/* 4. Bottom Tab Dock Border (removes the pink/orange glow on the dock) */
 .tab-bar {
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* 2. Override the hard-coded orange/pink installment progress bars */
-/* Changes partial progress to a smooth violet bar while keeping 100% completed plans green */
-[role="progressbar"] > div:not([style*="var(--paid)"]):not([style*="34c759"]) {
-  background: linear-gradient(90deg, #7c3aed 0%, #a78bfa 100%) !important;
+/* 5. "Show More" / "Show Less" & Gradient Action Text (Removes orange/pink text) */
+.gradient-action-text,
+.show-more-bills-button span,
+button span.gradient-action-text {
+  background: linear-gradient(135deg, #c4b5fd 0%, #a78bfa 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
 }
 
-/* 3. Notification popup header & banner cleanups */
-#notificationCenterSheet .bbn-head {
-  background: radial-gradient(ellipse at top left, rgba(167, 139, 250, 0.18), transparent 70%), var(--surface) !important;
-  border-color: rgba(167, 139, 250, 0.25) !important;
+/* 6. Outline Pills when active/selected (Paycheck pills, Range pills, Tab items) */
+.tab-item.active {
+  color: #a78bfa !important;
+  background: rgba(167, 139, 250, 0.14) !important;
 }
-#notificationCenterCloseButton {
-  color: var(--accent) !important;
+
+/* 7. Update Prompt Banner (replaces hard-coded orange/pink in app.js) */
+#billBeaconUpdateButton {
+  background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%) !important;
 }
