@@ -9497,8 +9497,10 @@ function renderPaymentPlans() {
       }
 
       .bb-inst-page .bb-inst-summary-top {
-        justify-content:space-between;
-        flex-wrap:wrap;
+        flex-direction:column;
+        align-items:center;
+        text-align:center;
+        gap:10px;
       }
 
       .bb-inst-page .bb-inst-label {
@@ -9724,8 +9726,8 @@ function renderPaymentPlans() {
             </div>
 
             <span class="bb-inst-chip">
-              ${active.length} active
-              ${active.length === 1 ? "plan" : "plans"}
+              ${active.length} Active
+              ${active.length === 1 ? "Plan" : "Plans"}
             </span>
           </div>
         </section>
@@ -9786,7 +9788,7 @@ function renderPaymentPlans() {
             class="filter-bar"
             role="group"
             aria-label="Show payments due"
-            style="padding:0 0 12px;"
+            style="padding:0 0 12px;justify-content:center;flex-wrap:wrap;"
           >
             ${dueRanges
               .map(
@@ -9811,6 +9813,7 @@ function renderPaymentPlans() {
               margin:0 2px 10px;
               font-size:var(--text-sm);
               color:var(--text-secondary);
+              text-align:center;
             "
           >
             Total:
@@ -9826,7 +9829,7 @@ function renderPaymentPlans() {
               rangeEntries.length
                 ? rangeShown.map(paymentRow).join("")
                 : `
-                  <div class="bb-inst-empty">
+                  <div class="bb-inst-empty" style="text-align:center;">
                     Nothing due ${selectedRange.label.toLowerCase()}.
                   </div>
                 `
@@ -9948,8 +9951,8 @@ function renderPaymentPlans() {
                 >
                   ${
                     expanded
-                      ? "Show Fewer Plans"
-                      : `Show All ${visibleActive.length} Plans`
+                      ? "Show Less"
+                      : "Show All"
                   }
                 </button>
               `
