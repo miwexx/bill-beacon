@@ -2233,6 +2233,24 @@ if (!occurrence || resolvedOriginKey !== originKey) {
     return;
   }
 
+    const targetKey = financialDateKey(postponedTo);
+
+  const sameDayConflict = getCalendarBillsForMonth(
+    new Date(postponedTo)
+  ).some(item =>
+    getBillPaymentId(item) === billId &&
+    getLocalDateKey(item.dueDate) === targetKey &&
+    financialDateKey(item.originalDueDate || item.dueDate) !== originKey
+  );
+
+  if (sameDayConflict) {
+    alert(
+      `${bill.name} already has a payment on ` +
+      `${formatDate(postponedTo, "short")}. ` +
+      "Choose a different date, such as the day before or after."
+    );
+    return;
+  }
   const occurrenceOverrides = Array.isArray(bill.occurrenceOverrides)
     ? bill.occurrenceOverrides.filter(
         (item) => financialDateKey(item.originalDueDate) !== originKey
@@ -10467,7 +10485,7 @@ function openCompletedPlansHistory() {
       <span style="display:flex;gap:12px;align-items:center;">${paymentPlanVisual(plan.provider,38)}
         <span style="min-width:0;flex:1;"><span style="display:block;font-weight:800;overflow-wrap:anywhere;">${escapeHtml(title)}</span><span style="display:block;margin-top:4px;font-size:var(--text-sm);color:var(--text-muted);">${escapeHtml(plan.provider)} · Paid In Full</span></span>
         <span style="text-align:right;flex-shrink:0;font-weight:800;">${formatCurrency(plan.totalAmount)}<span style="display:block;margin-top:4px;font-size:var(--text-xs);color:var(--paid);">Paid ✓</span></span></span>
-      <span style="display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-size:var(--text-xs);color:var(--text-muted);"><span>${plan.paidCount} Of ${plan.installmentCount} Payments Paid</span><span>View Plan ›</span></span>
+      <span style="display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-size:var(--text-xs);color:var(--text-muted);"><span>${plan.paidCount} of ${plan.installmentCount} Payments Paid</span><span>View Plan ›</span></span>
     </button>`;
   }).join("");
   const container = document.createElement("div");
@@ -10634,7 +10652,7 @@ function openPaymentPlanDetails(planId) {
             <div style="min-width:100px;flex:1;"><div style="font-size:var(--text-base);font-weight:800;overflow-wrap:anywhere;">${escapeHtml(name)}</div><div style="margin-top:3px;color:var(--text-muted);font-size:var(--text-xs);">${escapeHtml(provider)}</div></div>
             <div style="text-align:right;"><div style="font-weight:850;font-size:clamp(22px,6vw,28px);">${formatCurrency(remaining)}</div><div style="margin-top:2px;color:var(--text-muted);font-size:var(--text-xs);">Remaining</div></div>
           </div>
-          <div style="margin-top:10px;font-size:var(--text-xs);color:var(--text-muted);">${paidCount} Of ${bills.length} Payments Paid</div>
+          <div style="margin-top:10px;font-size:var(--text-xs);color:var(--text-muted);">${paidCount} of ${bills.length} Payments Paid</div>
           <div class="bb-plan-compact-progress">${renderInstallmentProgressBar(paidCount,bills.length)}</div>
           ${next ? `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:var(--text-sm);">
             <span style="font-weight:750;color:${overdue?'var(--overdue)':'var(--text-muted)'};">${overdue?'Overdue Payment:':'Next Payment:'}</span>
@@ -10648,7 +10666,7 @@ function openPaymentPlanDetails(planId) {
             <button type="button" class="btn-danger" style="flex:1 1 120px;min-height:44px;margin:0!important;padding:9px!important;" onclick="confirmDeletePaymentPlan('${plan}')">Delete Plan</button>
           </div>
         </div>
-        <div><div class="section-header">Payments</div><div class="card" style="overflow:hidden;">${rows}</div></div>
+        <div><div class="section-header">Plan Timeline</div><div class="card" style="overflow:hidden;">${rows}</div></div>
         <details class="card card-pad"><summary style="cursor:pointer;min-height:44px;font-weight:750;">Purchase Summary</summary>
           ${detailRow("Total Scheduled",formatCurrency(total))}
           ${detailRow("Recorded Paid",formatCurrency(dashboardMoneyTotal(bills.filter(bill => isOccurrencePaid(bill,new Date(bill.dueDate))).map(bill => bill.amount))))}
