@@ -9737,7 +9737,7 @@ function renderPaymentPlans() {
 
         <section>
           <div class="bb-inst-heading">
-            <h2>Active Plans · ${visibleActive.length}</h2>
+            <h2>Current Plans · ${visibleActive.length}</h2>
 
             ${
               appOptions.length > 1
