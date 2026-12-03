@@ -6499,3 +6499,21 @@ section.dashboard-month-card:active {
 #app .main-content {
   overscroll-behavior-y: auto !important;
 }
+
+/* Violet Night palette. Delete this whole block to go back. */
+:root:not([data-theme="light"]),
+[data-theme="dark"] {
+  --accent: #a78bfa;
+  --accent-dim: rgba(167, 139, 250, 0.16);
+  --accent-glow: rgba(167, 139, 250, 0.35);
+
+  --sunset: linear-gradient(135deg, #7c3aed 0%, #5b5bf0 100%);
+  --sunset-soft: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(91, 91, 240, 0.12) 100%);
+  --sunset-text: linear-gradient(135deg, #c4b5fd 0%, #a5b4fc 100%);
+
+  --text-muted: #8C8CA3;
+  --cat-paymentplans: #818cf8;
+
+  --progress-fill: linear-gradient(105deg, #7c3aed 0%, #a78bfa 100%);
+  --progress-track: rgba(167, 139, 250, 0.16);
+}
