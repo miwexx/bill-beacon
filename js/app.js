@@ -9048,15 +9048,6 @@ function renderPaymentPlans() {
     )
   );
 
-  const secondWeekEnd = getLocalDateKey(
-    new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + 13,
-      12
-    )
-  );
-
   const groups = new Map();
 
   for (const bill of Store.getBills()) {
@@ -9168,16 +9159,71 @@ function renderPaymentPlans() {
     active.map(plan => plan.remaining)
   );
 
-  const secondWeek = upcoming.filter(
-    entry => entry.day > weekEnd && entry.day <= secondWeekEnd
-  );
-
-  const secondWeekTotal = dashboardMoneyTotal(
-    secondWeek.map(entry => entry.bill.amount)
+  const pendingTotal = dashboardMoneyTotal(
+    processing.map(entry => entry.bill.amount)
   );
 
   const weekTotal = dashboardMoneyTotal(
     dueThisWeek.map(entry => entry.bill.amount)
+  );
+
+  const rangeDay = offset =>
+    new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() + offset,
+      12
+    );
+
+  const dueRanges = [
+    {
+      id: "week",
+      label: "This Week",
+      fromDate: today,
+      toDate: rangeDay(6 - today.getDay())
+    },
+    {
+      id: "month",
+      label: "This Month",
+      fromDate: today,
+      toDate: new Date(
+        today.getFullYear(),
+        today.getMonth() + 1,
+        0,
+        12
+      )
+    },
+    {
+      id: "nextMonth",
+      label: "Next Month",
+      fromDate: new Date(
+        today.getFullYear(),
+        today.getMonth() + 1,
+        1,
+        12
+      ),
+      toDate: new Date(
+        today.getFullYear(),
+        today.getMonth() + 2,
+        0,
+        12
+      )
+    }
+  ];
+
+  const selectedRange =
+    dueRanges.find(range => range.id === routeParams.bbDueRange) ||
+    dueRanges[0];
+
+  const rangeFrom = getLocalDateKey(selectedRange.fromDate);
+  const rangeTo = getLocalDateKey(selectedRange.toDate);
+
+  const rangeEntries = upcoming.filter(
+    entry => entry.day >= rangeFrom && entry.day <= rangeTo
+  );
+
+  const rangeTotal = dashboardMoneyTotal(
+    rangeEntries.map(entry => entry.bill.amount)
   );
 
   const expanded =
@@ -9232,11 +9278,11 @@ function renderPaymentPlans() {
     Number(routeParams.bbUpcomingLimit) || 3
   );
 
-  const upcomingShown = upcoming.slice(0, upcomingLimit);
+  const rangeShown = rangeEntries.slice(0, upcomingLimit);
 
-  const upcomingRemaining = Math.max(
+  const rangeRemaining = Math.max(
     0,
-    upcoming.length - upcomingShown.length
+    rangeEntries.length - rangeShown.length
   );
 
   const dueLabel = entry =>
@@ -9382,6 +9428,55 @@ function renderPaymentPlans() {
     `;
   };
 
+  const planRow = plan => {
+    const total = plan.entries.length;
+    const autopay = Boolean(plan.next?.bill?.autopay);
+
+    return `
+      <button
+        type="button"
+        class="bb-inst-row"
+        onclick="openPaymentPlanDetails(
+          '${escapeInlineString(plan.id)}'
+        )"
+        aria-label="View ${escapeHtml(plan.name)} installment plan"
+      >
+        <span class="bb-inst-row-top">
+          <span class="bb-inst-logo">
+            ${paymentPlanVisual(plan.provider, 40)}
+          </span>
+
+          <span class="bb-inst-copy">
+            <span class="bb-inst-name">
+              ${escapeHtml(plan.name)}
+            </span>
+
+            <span class="bb-inst-meta">
+              ${plan.paid} of ${total} ·
+              AutoPay ${autopay ? "on" : "off"}
+              ${
+                plan.pending.length
+                  ? `· ${plan.pending.length} processing`
+                  : ""
+              }
+            </span>
+          </span>
+
+          <span class="bb-inst-row-amount">
+            <span>${formatCurrency(plan.remaining)}</span>
+            <span class="bb-inst-meta">remaining</span>
+          </span>
+
+          <span aria-hidden="true" class="bb-inst-chevron">
+            ${svgIcon("chevronRight", 18)}
+          </span>
+        </span>
+
+        ${renderInstallmentProgressBar(plan.paid, total)}
+      </button>
+    `;
+  };
+
   return `
     ${renderBillsAndPlansHeader("plans")}
 
@@ -9446,8 +9541,37 @@ function renderPaymentPlans() {
         font-variant-numeric:tabular-nums;
       }
 
-      .bb-inst-page .bb-inst-metrics > div {
-        text-align:center;
+      .bb-inst-page .bb-inst-row {
+        display:block;
+        width:100%;
+        padding:14px 16px 16px;
+        border:0;
+        background:transparent;
+        color:var(--text);
+        font:inherit;
+        text-align:left;
+        cursor:pointer;
+      }
+
+      .bb-inst-page .bb-inst-row + .bb-inst-row {
+        border-top:1px solid var(--border);
+      }
+
+      .bb-inst-page .bb-inst-row:active {
+        background:var(--surface-2);
+      }
+
+      .bb-inst-page .bb-inst-row-top {
+        display:flex;
+        align-items:center;
+        gap:12px;
+      }
+
+      .bb-inst-page .bb-inst-row-amount {
+        flex-shrink:0;
+        text-align:right;
+        font-weight:800;
+        font-variant-numeric:tabular-nums;
       }
 
       .bb-inst-page .bb-inst-heading {
@@ -9604,30 +9728,6 @@ function renderPaymentPlans() {
               ${active.length === 1 ? "plan" : "plans"}
             </span>
           </div>
-
-          <div class="bb-inst-metrics">
-            <div>
-              <span class="bb-inst-label">
-                To Pay · Next 7 Days
-              </span>
-              <span
-                class="bb-inst-metric-value"
-                style="color:var(--upcoming);"
-              >
-                ${formatCurrency(weekTotal)}
-              </span>
-            </div>
-
-            <div>
-              <span class="bb-inst-label">
-                To Pay · Days 8–14
-              </span>
-              <span class="bb-inst-metric-value">
-                ${formatCurrency(secondWeekTotal)}
-              </span>
-            </div>
-          </div>
-
         </section>
 
         ${
@@ -9675,33 +9775,70 @@ function renderPaymentPlans() {
             <h2>Upcoming Payments</h2>
             <span class="bb-inst-small">
               ${
-                upcoming.length > 3
-                  ? `Showing ${upcomingShown.length} of ${upcoming.length}`
-                  : upcoming.length
-                    ? `Next ${upcoming.length}`
-                    : ""
+                rangeEntries.length > 3
+                  ? `Showing ${rangeShown.length} of ${rangeEntries.length}`
+                  : ""
               }
             </span>
           </div>
 
+          <div
+            class="filter-bar"
+            role="group"
+            aria-label="Show payments due"
+            style="padding:0 0 12px;"
+          >
+            ${dueRanges
+              .map(
+                range => `
+                  <button
+                    type="button"
+                    class="filter-pill ${
+                      range.id === selectedRange.id ? "active" : ""
+                    }"
+                    aria-pressed="${range.id === selectedRange.id}"
+                    onclick="bbSetDueRange('${range.id}')"
+                  >
+                    ${range.label}
+                  </button>
+                `
+              )
+              .join("")}
+          </div>
+
+          <div
+            style="
+              margin:0 2px 10px;
+              font-size:var(--text-sm);
+              color:var(--text-secondary);
+            "
+          >
+            Total:
+            <strong style="color:var(--text);">
+              ${formatCurrency(rangeTotal)}
+            </strong>
+            · ${rangeEntries.length}
+            ${rangeEntries.length === 1 ? "payment" : "payments"}
+          </div>
+
           <div class="card">
             ${
-              upcoming.length
-                ? upcomingShown.map(paymentRow).join("")
+              rangeEntries.length
+                ? rangeShown.map(paymentRow).join("")
                 : `
                   <div class="bb-inst-empty">
-                    No upcoming payments waiting to be submitted.
+                    Nothing due ${selectedRange.label.toLowerCase()}.
                   </div>
                 `
             }
           </div>
 
           ${
-            upcoming.length > 3
+            rangeEntries.length > 3
               ? `
                 <div style="display:flex;gap:10px;margin-top:12px;">
                   ${
-                    upcomingRemaining
+                    rangeRemaining
                       ? `
                         <button
                           type="button"
@@ -9709,7 +9846,7 @@ function renderPaymentPlans() {
                           onclick="bbSetUpcomingLimit(${upcomingLimit + 5})"
                           style="flex:1;min-height:44px;justify-content:center;"
                         >
-                          Show ${Math.min(5, upcomingRemaining)} More
+                          Show ${Math.min(5, rangeRemaining)} More
                         </button>
                       `
                       : ""
@@ -9737,7 +9874,7 @@ function renderPaymentPlans() {
 
         <section>
           <div class="bb-inst-heading">
-            <h2>Current Plans · ${visibleActive.length}</h2>
+            <h2>Active Plans · ${visibleActive.length}</h2>
 
             ${
               appOptions.length > 1
@@ -9769,7 +9906,9 @@ function renderPaymentPlans() {
             id="bbInstallmentsActiveList"
           >
             ${
-              shown.map(planCard).join("") ||
+              (shown.length
+                ? `<div class="card">${shown.map(planRow).join("")}</div>`
+                : "") ||
               `
                 <div class="card bb-inst-empty">
                   ${
@@ -9784,7 +9923,7 @@ function renderPaymentPlans() {
                     onclick="openInstallmentPlanForm()"
                     style="width:100%;margin-top:12px;"
                   >
-                    Add Installment Plan
+                    Add installment plan
                   </button>
                 </div>
               `
@@ -9837,9 +9976,6 @@ function renderPaymentPlans() {
     </div>
   `;
 }
-
-
-
 function bbSetUpcomingLimit(limit) {
   if (currentRoute !== "payment-plans") return;
 
@@ -10007,6 +10143,36 @@ function bbSetPlanApp(index) {
   };
 
   closePlanAppPicker();
+  render();
+
+  requestAnimationFrame(() => {
+    if (currentRoute !== "payment-plans") return;
+
+    window.scrollTo(0, position.window);
+
+    const main = document.querySelector("#app .main-content");
+
+    if (main) main.scrollTop = position.main;
+  });
+}
+function bbSetDueRange(rangeId) {
+  if (currentRoute !== "payment-plans") return;
+
+  const position = {
+    window: window.scrollY || 0,
+    main:
+      document.querySelector("#app .main-content")
+        ?.scrollTop || 0
+  };
+
+  routeParams = {
+    ...routeParams,
+    bbDueRange: ["week", "month", "nextMonth"].includes(rangeId)
+      ? rangeId
+      : "week",
+    bbUpcomingLimit: 3
+  };
+
   render();
 
   requestAnimationFrame(() => {
