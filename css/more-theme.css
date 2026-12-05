@@ -1,0 +1,27 @@
+/* More tab theme: match the app's violet-to-orange brand.
+   Delete this file and its <link> in index.html to undo. */
+
+/* One icon tone instead of five (green/blue/orange/pink -> brand violet). */
+.bbml-icon.bbml-green,
+.bbml-icon.bbml-blue,
+.bbml-icon.bbml-orange,
+.bbml-icon.bbml-pink {
+  color: var(--ml-purple);
+  background: rgba(153, 87, 235, 0.13);
+}
+
+/* Outline buttons: gradient border like Postpone / Sort, not a flat purple line. */
+.bbml-page .bbml-outline,
+.bbml-dialog .bbml-outline {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--ml-panel, var(--surface)), var(--ml-panel, var(--surface))) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box;
+  color: var(--text);
+}
+
+/* Hide the large intro heading to save vertical space.
+   (The status note below it is kept so sign-in/sync messages still show.) */
+.bbml-page .bbml-intro {
+  display: none;
+}
