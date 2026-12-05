@@ -6511,6 +6511,9 @@ section.dashboard-month-card:active {
 
 .bb-inst-ranges .filter-pill.active {
   background: var(--bb-brand-gradient, var(--sunset)) !important;
+  background-origin: border-box !important;
+  background-clip: border-box !important;
+  background-repeat: no-repeat !important;
   border-color: transparent !important;
   color: #fff !important;
   box-shadow: 0 4px 20px rgba(124, 58, 237, 0.3) !important;
