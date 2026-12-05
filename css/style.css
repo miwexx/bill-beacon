@@ -6518,3 +6518,11 @@ section.dashboard-month-card:active {
   color: #fff !important;
   box-shadow: 0 4px 20px rgba(124, 58, 237, 0.3) !important;
 }
+:root:not([data-theme="light"]) {
+  --bb-more-bank-icon: #e0b8ff;     --bb-more-bank-bg: rgba(196, 76, 255, .16);
+  --bb-more-credit-icon: #e0b8ff;   --bb-more-credit-bg: rgba(196, 76, 255, .16);
+  --bb-more-activity-icon: #e0b8ff; --bb-more-activity-bg: rgba(196, 76, 255, .16);
+  --bb-more-settings-icon: #e0b8ff; --bb-more-settings-bg: rgba(196, 76, 255, .16);
+  --bb-more-link: #c44cff;
+  --bb-more-soon: #c44cff;
+}
