@@ -1,14 +1,15 @@
-/* Bill Beacon More popup swipe v3.1.
-   Scoped to existing More tool dialogs. Preserves popup-back handlers and snapshot API. */
+/* Bill Beacon More popup swipe v3.2.
+   Scoped to existing More tool dialogs. Preserves popup-back handlers and snapshot API.
+   v3.2: the swipe-back preview also freezes text and background colors so colored values do not flash white. */
 (() => {
   'use strict';
-  if (window.BillBeaconMorePopupSwipe?.version === '3.1.0') return;
+  if (window.BillBeaconMorePopupSwipe?.version === '3.2.0') return;
   window.BillBeaconMorePopupSwipe?.uninstall?.();
   const STYLE='bb-more-popup-swipe-style', SELECTOR='dialog#bbml-dialog,dialog#bbmp-dialog';
   const contexts=new Map();
   let observer=null, active=true;
   const reduced=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const TEXT_PROPERTIES=['font-family','font-size','font-weight','font-style','font-stretch','font-variant','font-size-adjust','font-synthesis','line-height','letter-spacing','word-spacing','text-transform','text-align','text-indent','text-decoration','text-rendering','white-space','word-break','overflow-wrap','writing-mode','direction','margin-top','margin-right','margin-bottom','margin-left','padding-top','padding-right','padding-bottom','padding-left'];
+  const TEXT_PROPERTIES=['font-family','font-size','font-weight','font-style','font-stretch','font-variant','font-size-adjust','font-synthesis','line-height','letter-spacing','word-spacing','text-transform','text-align','text-indent','text-decoration','text-rendering','white-space','word-break','overflow-wrap','writing-mode','direction','margin-top','margin-right','margin-bottom','margin-left','padding-top','padding-right','padding-bottom','padding-left','color','-webkit-text-fill-color','background-color','background-image'];
   const CSS=String.raw`
     dialog#bbml-dialog::backdrop,dialog#bbmp-dialog::backdrop{background:rgba(0,0,0,.60)!important;opacity:1!important;backdrop-filter:blur(4px)!important;-webkit-backdrop-filter:blur(4px)!important}
     .bb-more-swipe-stage-front{display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;position:absolute;z-index:2;will-change:transform;user-select:none;-webkit-user-select:none;text-size-adjust:100%;-webkit-text-size-adjust:100%}
@@ -185,6 +186,6 @@
     delete window.BillBeaconMorePopupSwipe;
   }
   document.addEventListener('visibilitychange',interrupt);window.addEventListener('resize',interrupt);
-  window.BillBeaconMorePopupSwipe=Object.freeze({version:'3.1.0',uninstall,snapshot});
+  window.BillBeaconMorePopupSwipe=Object.freeze({version:'3.2.0',uninstall,snapshot});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
