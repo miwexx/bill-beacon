@@ -1,13 +1,26 @@
 /* More tab theme: match the app's violet-to-orange brand.
    Delete this file and its <link> in index.html to undo. */
 
-/* One icon tone instead of five (green/blue/orange/pink -> brand violet). */
+/* Icon chips: white icon, dark fill, gradient border (same look as Postpone / Sort). */
+.bbml-icon.bbml-purple,
 .bbml-icon.bbml-green,
 .bbml-icon.bbml-blue,
 .bbml-icon.bbml-orange,
 .bbml-icon.bbml-pink {
+  color: #ffffff;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--ml-panel, var(--surface)), var(--ml-panel, var(--surface))) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box;
+}
+
+/* Light theme: a white icon would disappear on a light chip, so keep it dark violet. */
+html[data-theme="light"] .bbml-icon.bbml-purple,
+html[data-theme="light"] .bbml-icon.bbml-green,
+html[data-theme="light"] .bbml-icon.bbml-blue,
+html[data-theme="light"] .bbml-icon.bbml-orange,
+html[data-theme="light"] .bbml-icon.bbml-pink {
   color: var(--ml-purple);
-  background: rgba(153, 87, 235, 0.13);
 }
 
 /* Outline buttons: gradient border like Postpone / Sort, not a flat purple line. */
