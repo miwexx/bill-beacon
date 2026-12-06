@@ -1,0 +1,17 @@
+/* Gradient borders for main cards across the app tabs (replaces the flat purple border).
+   To go back to the old look, delete this file's <link> in index.html. */
+
+.main-content .card:not(.bb-dashboard-combined),
+.main-content .recurring-calendar-card,
+.main-content .bills-list-frame,
+.main-content .bb-contained-frame,
+.main-content .activity-list-frame,
+.main-content section[style*="192, 151, 255"],
+.main-content button[style*="192, 151, 255"],
+.main-content section[style*="192,151,255"],
+.main-content button[style*="192,151,255"] {
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box !important;
+}
