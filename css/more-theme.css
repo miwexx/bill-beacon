@@ -33,6 +33,69 @@ html[data-theme="light"] .bbml-icon.bbml-pink {
   color: var(--text);
 }
 
+/* Cards with a gradient border instead of a flat purple line: Settings and More groups. */
+.settings-section .card {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box;
+}
+
+.bbml-page .bbml-group {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--ml-panel, var(--surface)), var(--ml-panel, var(--surface))) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box;
+}
+
+/* Activity & Changes: match the gradient look used elsewhere. */
+.activity-list-frame {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box;
+}
+
+.activity-month-pill.is-selected {
+  border-color: transparent !important;
+  color: #ffffff !important;
+  background: var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) !important;
+}
+
+/* Title Case for headers and labels. Display only; the saved text is not changed. */
+.bbml-page .bbml-section > h2,
+.bbml-page .bbml-row-title,
+.bbml-page .bbml-outline,
+.bbml-dialog h2,
+.bbml-dialog .bbml-panel h3,
+.bbml-dialog .bbml-empty h3,
+.bbml-dialog .bbml-metric > span,
+.bbml-dialog .bbml-detail > div > span,
+.bbml-dialog .bbml-field-label,
+.bbml-dialog .bbml-outline,
+.section-header,
+.sheet-title,
+.nav-title,
+.insights-leftover-label,
+.insights-leftover-result-label {
+  text-transform: capitalize;
+}
+
+/* Keep a popup from dragging the page behind it. */
+dialog#bbml-dialog {
+  overscroll-behavior: none;
+}
+
+.bbml-dialog .bbml-dialog-body {
+  overscroll-behavior-y: contain;
+}
+
+html:has(dialog#bbml-dialog[open]),
+html:has(dialog#bbml-dialog[open]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* Hide the large intro heading to save vertical space.
    (The status note below it is kept so sign-in/sync messages still show.) */
 .bbml-page .bbml-intro {
