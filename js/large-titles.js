@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  if (window.__bbLargeTitles2) return;
-  window.__bbLargeTitles2 = true;
+  if (window.__bbLargeTitles3) return;
+  window.__bbLargeTitles3 = true;
 
   const SKIP = new Set(['dashboard', 'today', 'home']);
   const app = document.getElementById('app');
@@ -11,8 +11,10 @@
     const route = typeof currentRoute === 'string' ? currentRoute : '';
     if (SKIP.has(route)) return;
 
-    const nav = app.querySelector(':scope > .nav-bar');
+    const nav = app.querySelector('.nav-bar');
     if (!nav || nav.classList.contains('bb-lt-collapsed')) return;
+    if (nav.classList.contains('dashboard-nav')) return;
+    if (nav.nextElementSibling && nav.nextElementSibling.classList.contains('bb-lt-row')) return;
 
     const content = nav.querySelector('.nav-bar-content');
     const titleEl = content && content.querySelector('.nav-title');
@@ -39,6 +41,6 @@
     nav.classList.add('bb-lt-collapsed');
   }
 
-  new MutationObserver(apply).observe(app, { childList: true });
+  new MutationObserver(apply).observe(app, { childList: true, subtree: true });
   apply();
 })();
