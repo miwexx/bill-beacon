@@ -1,25 +1,9 @@
 const CACHE_VERSION =
   "bill-beacon-savings-reminders-v1";
-const CACHE_NAME = CACHE_VERSION;
+const BADGE_STATE_CACHE = "bill-beacon-badge-state";
 
-const APP_SHELL = [
-  "./",
-  "./index.html",
-  "./css/style.css",
-  "./js/app.js",
-  "./js/firebase-auth.js",
-  "./js/firebase-sync.js",
-  "./manifest.json",
-  "./icons/bill-beacon-icon.png"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL);
-    })
-  );
-
+self.addEventListener("install", () => {
+  /* No app-shell precache: this worker has no fetch handler, so a cached copy was never used. */
   self.skipWaiting();
 });
 
@@ -28,7 +12,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((cacheName) => cacheName.startsWith("bill-beacon-v") && cacheName !== CACHE_NAME)
+          .filter((cacheName) => cacheName !== BADGE_STATE_CACHE)
           .map((cacheName) => caches.delete(cacheName))
       );
     })
@@ -69,7 +53,6 @@ async function setHomeScreenBadge(count) {
   }
 }
 
-const BADGE_STATE_CACHE = "bill-beacon-badge-state";
 const BADGE_STATE_URL = new URL("__badge_state__", self.registration.scope).href;
 let badgeTask = Promise.resolve();
 
@@ -77,11 +60,11 @@ function reconcileBadge(message) {
   badgeTask =
     badgeTask.catch(() => {}).then(async () => {
       const cache = await caches.open(
-        BADGE_STATE_CACHE      // FIXED
+        BADGE_STATE_CACHE
       );
 
       const saved = await cache.match(
-        BADGE_STATE_URL        // FIXED
+        BADGE_STATE_URL
       );
 
       const state = saved ? await saved.json() : null;
@@ -135,7 +118,7 @@ function reconcileBadge(message) {
       };
 
       await cache.put(
-        BADGE_STATE_URL,        // FIXED
+        BADGE_STATE_URL,
         new Response(
           JSON.stringify(nextState),
           {
