@@ -144,14 +144,35 @@
       }
     }
 
-    refresh();
-    new MutationObserver(refresh).observe(login, {
+    const loginWatcher = new MutationObserver(refresh);
+    const loginWatchOptions = {
       childList: true,
       subtree: true,
       characterData: true,
       attributes: true,
       attributeFilter: ["class", "hidden", "style", "aria-hidden"]
+    };
+
+    refresh();
+    loginWatcher.observe(login, loginWatchOptions);
+
+    /* Once the app is open, stop watching the hidden login screen; resume if it returns. */
+    const root = document.documentElement;
+    function syncWatcher() {
+      if (root.getAttribute("data-bb-startup") === "ready") {
+        concealPasswords();
+        loginWatcher.disconnect();
+      } else {
+        refresh();
+        loginWatcher.observe(login, loginWatchOptions);
+      }
+    }
+    new MutationObserver(syncWatcher).observe(root, {
+      attributes: true,
+      attributeFilter: ["data-bb-startup"]
     });
+    syncWatcher();
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) concealPasswords();
     });

@@ -60,6 +60,17 @@
     return null;
   }
 
+  /* Logo choice depends only on the merchant name, so remember it between renders. */
+  const logoCache = new Map();
+  function cachedLogoFor(name, initials) {
+    const key = name + '\u0000' + initials;
+    if (logoCache.has(key)) return logoCache.get(key);
+    const logo = logoFor(name, initials);
+    if (logoCache.size > 500) logoCache.clear();
+    logoCache.set(key, logo);
+    return logo;
+  }
+
   if (typeof renderTransactions === 'function') {
     const previousTransactions = renderTransactions;
     renderTransactions = function () {
@@ -71,7 +82,7 @@
           const icon = row.firstElementChild;
           const name = row.children[1]?.firstElementChild?.textContent || '';
           if (!icon || !name) return;
-          const logo = logoFor(name, (icon.textContent || '').trim());
+          const logo = cachedLogoFor(name, (icon.textContent || '').trim());
           if (!logo) return;
           icon.dataset.bg = icon.style.background || icon.style.backgroundColor || '';
           icon.style.background = logo.transparent ? 'transparent' : '#ffffff';
