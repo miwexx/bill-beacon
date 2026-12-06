@@ -1,0 +1,30 @@
+/* Polish round 2. Delete this file and its <link> in index.html to undo. */
+
+/* Activity & Changes icons: white icon on a dark chip with a gradient border. */
+.activity-log-icon {
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(var(--ml-panel, var(--surface)), var(--ml-panel, var(--surface))) padding-box,
+    var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) border-box !important;
+}
+
+html[data-theme="light"] .activity-log-icon {
+  color: var(--ml-purple, #6d28d9) !important;
+}
+
+/* Selected month pill: one solid gradient fill, no 1px strip at the edge. */
+.activity-month-pill.is-selected {
+  border: 1px solid transparent !important;
+  color: #ffffff !important;
+  background: var(--bb-brand-gradient, var(--sunset, linear-gradient(100deg, #8f2cff 0%, #d939d5 46%, #f14381 68%, #ff6b13 100%))) !important;
+  background-origin: border-box !important;
+  background-clip: border-box !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 100% !important;
+}
+
+/* Savings Plan: Title Case for the Archived plans header. */
+.bbsv-archived > summary {
+  text-transform: capitalize;
+}
